@@ -19,7 +19,7 @@ from tests.test_transport_guards_offline import KEY, StrictJsonCorpusTest, _file
 from zerobouncesdk import ZBApiException, ZBValidateBatchElement, ZeroBounce
 
 _ = [importlib.import_module(f"zerobouncesdk.{m.name}") for m in pkgutil.iter_modules(zerobouncesdk.__path__)]
-from zerobouncesdk._zb_response import INT, ZBFieldTypeError, ZBResponse  # noqa: E402
+from zerobouncesdk._zb_response import INT, OBJECT, ZBFieldTypeError, ZBResponse  # noqa: E402
 
 
 def _models():
@@ -41,7 +41,7 @@ def _annotated(cls):
 
 
 def _valid_value(kinds):
-    for kind, value in ((str, "5"), (bool, True), (int, 5), (float, 5.5), (list, [])):
+    for kind, value in ((str, "5"), (bool, True), (int, 5), (float, 5.5), (list, []), (dict, {})):
         if kind in kinds:
             return value
     raise AssertionError(kinds)
@@ -120,6 +120,22 @@ class ModelCompletenessTest(TestCase):
                 with self.assertRaises(ZBFieldTypeError, msg=(cls.__name__, name)):
                     field = next(iter(item_class._FIELD_TYPES))
                     cls.check_shape({**_minimal(cls), name: [{**_minimal(item_class), field: {}}]})
+
+
+    def test_object_fields_are_checked(self):
+        found = 0
+        for cls in _models():
+            for name, object_class in cls._OBJECTS.items():
+                found += 1
+                self.assertEqual(cls._FIELD_TYPES[name], OBJECT, (cls.__name__, name))
+                for wrong in ("x", 5, 5.5, True, [1], []):
+                    with self.assertRaises(ZBFieldTypeError, msg=(cls.__name__, name, wrong)):
+                        cls.check_shape({**_minimal(cls), name: wrong})
+                for field, kinds in object_class._FIELD_TYPES.items():
+                    for wrong in _wrong_values(kinds):
+                        with self.assertRaises(ZBFieldTypeError, msg=(cls.__name__, name, field)):
+                            cls.check_shape({**_minimal(cls), name: {field: wrong}})
+        self.assertGreaterEqual(found, 1)
 
 
 class TypedCallSweepTest(TestCase):
@@ -518,6 +534,9 @@ NESTED_EXAMPLES = {
     "validate_batch": (DOCUMENTED["validate_batch"], "ZBValidateBatchResponse"),
     "guess_format": (DOCUMENTED["guess_format"], "ZBGuessFormatResponse"),
     "find_domain": (DOCUMENTED["find_domain"], "ZBFindDomainResponse"),
+    "validate": (
+        '{"address":"a@example.com","status":"valid","domain_detected_services":{"integrations":[{"name":"Shopify","key":"shopify","category":"Sales"}],"services":[{"name":"Adobe","key":"adobe","category":"Productivity"}]}}',
+        "ZBValidateResponse"),
     "send_file": ('{"success":true,"message":["File Accepted"],"file_name":"f.csv","file_id":"f1"}', "ZBSendFileResponse"),
 }
 
@@ -546,6 +565,25 @@ def _nested_mutations(cls, data):
                 for wrong in wrongs:
                     row = {**item, field: wrong}
                     out.append((f"{path}.{field}", {**data, name: items[:index] + [row] + items[index + 1:]}))
+    for name, object_class in cls._OBJECTS.items():
+        nested = data.get(name)
+        if not isinstance(nested, dict):
+            continue
+        for wrong in ("x", 5, 5.5, True, [1], []):
+            out.append((name, {**data, name: wrong}))
+        for field, field_kinds in object_class._FIELD_TYPES.items():
+            for wrong in _wrong_values(field_kinds):
+                out.append((f"{name}.{field}", {**data, name: {**nested, field: wrong}}))
+            for index, item in enumerate(nested.get(field) or []):
+                item_class = object_class._ITEMS.get(field)
+                for wrong in ("x", 5, True, None, [1]):
+                    items = nested[field][:index] + [wrong] + nested[field][index + 1:]
+                    out.append((f"{name}.{field}[{index}]", {**data, name: {**nested, field: items}}))
+                for sub, sub_kinds in item_class._FIELD_TYPES.items():
+                    for wrong in _wrong_values(sub_kinds):
+                        row = {**item, sub: wrong}
+                        items = nested[field][:index] + [row] + nested[field][index + 1:]
+                        out.append((f"{name}.{field}[{index}].{sub}", {**data, name: {**nested, field: items}}))
     return out
 
 

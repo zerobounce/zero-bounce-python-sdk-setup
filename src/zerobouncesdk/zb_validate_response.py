@@ -1,8 +1,43 @@
 from datetime import datetime
 
 from . import ZBValidateStatus, ZBValidateSubStatus
-from ._zb_response import FLAG, STRING, ZBResponse
+from typing import List
+
+from ._zb_response import ARRAY, FLAG, OBJECT, STRING, ZBResponse, items_as_received
 from ._zb_utils import parse_bool, parse_datetime, safe_enum_convert
+
+
+class ZBDetectedService(ZBResponse):
+    """One service or integration detected for a domain."""
+
+    name: str = None
+    """Display name, e.g. "Shopify"."""
+
+    key: str = None
+    """Stable identifier, e.g. "shopify"."""
+
+    category: str = None
+    """Category, e.g. "Developer & Cloud"."""
+
+    _FIELD_TYPES = {"name": STRING, "key": STRING, "category": STRING}
+
+
+class ZBDomainDetectedServices(ZBResponse):
+    """The services and integrations detected for the domain (``domain_info`` with ``await_domain_info``)."""
+
+    integrations: List[ZBDetectedService] = None
+    """Detected integrations; None when the API sent null."""
+
+    services: List[ZBDetectedService] = None
+    """Detected services; None when the API sent null."""
+
+    _FIELD_TYPES = {"integrations": ARRAY, "services": ARRAY}
+    _ITEMS = {"integrations": ZBDetectedService, "services": ZBDetectedService}
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.integrations = items_as_received(data, "integrations", ZBDetectedService)
+        self.services = items_as_received(data, "services", ZBDetectedService)
 
 
 class ZBValidateResponse(ZBResponse):
@@ -80,10 +115,14 @@ class ZBValidateResponse(ZBResponse):
     """The UTC time the email was validated."""
 
     domain_website_exists: str = None
-    """With domain_info: whether the domain has a website ("True", "False" or "unchecked")."""
+    """With domain_info: whether the domain has a website ("true", "false" or "unchecked")."""
 
     domain_registrant_company_name: str = None
-    """With domain_info: the WHOIS registrant company, "Registrant info not found" or "unchecked"."""
+    """With domain_info: the WHOIS registrant company, "not_found" or "unchecked"."""
+
+    domain_detected_services: ZBDomainDetectedServices = None
+    """With domain_info: the services and integrations detected for the domain; None when the API did not send
+    it or sent null."""
 
     message: str = None
     """Set instead of a result while greylist processing is still running; call validate again later."""
@@ -102,9 +141,11 @@ class ZBValidateResponse(ZBResponse):
         "free_email": FLAG, "mx_found": FLAG, "mx_record": STRING, "smtp_provider": STRING,
         "catchall_domain": FLAG, "firstname": STRING, "lastname": STRING, "gender": STRING, "city": STRING,
         "region": STRING, "zipcode": STRING, "country": STRING, "processed_at": STRING,
-        "domain_website_exists": STRING, "domain_registrant_company_name": STRING, "message": STRING,
+        "domain_website_exists": STRING, "domain_registrant_company_name": STRING, "domain_detected_services": OBJECT,
+        "message": STRING,
         "Message": STRING,
     }
+    _OBJECTS = {"domain_detected_services": ZBDomainDetectedServices}
     _SDK_FIELDS = ("raw_status", "raw_sub_status")
 
     @classmethod
@@ -120,6 +161,8 @@ class ZBValidateResponse(ZBResponse):
         super().__init__(data)
         if self.message is None and isinstance(self.__dict__.get("Message"), str):
             self.message = self.__dict__["Message"]
+        detected = self.__dict__.get("domain_detected_services")
+        self.domain_detected_services = None if detected is None else ZBDomainDetectedServices(detected)
         self.raw_status = self.status
         self.raw_sub_status = self.sub_status
         self.status = safe_enum_convert(ZBValidateStatus, self.status, "status")

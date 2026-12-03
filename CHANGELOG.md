@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `validate(..., await_domain_info=True|False)` sends `await` (only when set, on GET and POST; never on `validate_batch`). It only takes effect with `domain_info=True` and can add up to about 30 seconds, so keep the HTTP timeout at 60 seconds or more (the default is 120). A non-boolean value raises `ZBClientException` before sending.
+- `ZBValidateResponse.domain_detected_services` (`ZBDomainDetectedServices` with `integrations` and `services` lists of `ZBDetectedService`: `name`, `key`, `category`), `None` when the API sends none or null. Batch rows carry it too. Its field types are checked like every other response field.
+
+### Fixed
+
+- The documented values of `domain_website_exists` and `domain_registrant_company_name` were wrong: they are `"true"`, `"false"` or `"unchecked"`, and the company name is `"not_found"` or `"unchecked"` (README, `documentation.md`, docstrings).
+
 ## [3.2.0] - 2026-11-15
 
 ### Changed

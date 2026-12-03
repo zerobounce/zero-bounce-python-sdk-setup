@@ -408,13 +408,18 @@ try:
         timeout=30,                # 3-60 seconds; unknown/greylisted when it runs out
         activity_data=True,        # adds active_in_days and active_first_seen
         verify_plus=True,          # overrides the account's Verify+ setting
-        domain_info=True,          # adds domain_website_exists and domain_registrant_company_name
+        domain_info=True,          # adds domain_website_exists, domain_registrant_company_name and domain_detected_services
+                                   # domain_website_exists is "true", "false" or "unchecked"; domain_registrant_company_name is a company name, "not_found" or "unchecked"
+        await_domain_info=True,    # wait for the domain lookup (up to about 30 s; needs domain_info=True); keep the HTTP timeout at 60 s or more
         greylist_processing=True,  # process a greylisted address again instead of returning unknown
     )
     if response.message:           # greylist retry still running: call validate again in about 30 minutes
         print(response.message)
     else:
         print(response.status, response.domain_website_exists, response.domain_registrant_company_name)
+        detected = response.domain_detected_services   # None when the API sent none
+        if detected:
+            print([s.name for s in detected.integrations], [s.name for s in detected.services])
 except ZBException as e:
     print("ZeroBounce validate error: " + str(e))
 ```

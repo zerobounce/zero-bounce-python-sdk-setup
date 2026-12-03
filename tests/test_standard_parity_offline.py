@@ -177,10 +177,11 @@ class StrictBooleanTest(ParityTestCase):
         self.server = self.serve('{"success":true,"address":"a@example.com","status":"valid","email_batch":[]}')
 
     def test_string_false_is_sent_as_false(self):
-        self.client.validate("a@example.com", activity_data="false", verify_plus="TRUE", domain_info=0)
+        self.client.validate("a@example.com", activity_data="false", verify_plus="TRUE", domain_info=0, await_domain_info="TRUE")
         self.assertEqual(self.server.sent()["activity_data"], "false")
         self.assertEqual(self.server.sent()["verify_plus"], "true")
         self.assertEqual(self.server.sent()["domain_info"], "false")
+        self.assertEqual(self.server.sent()["await"], "true")
         self.client.validate_batch([ZBValidateBatchElement("a@example.com")], activity_data="false")
         self.assertIs(self.server.sent()["activity_data"], False)
         self.client.validate_s3file("f.csv", "false", remove_duplicates="0", return_url="https://example.com/d")
@@ -324,7 +325,7 @@ class StrictBooleanSweepTest(ParityTestCase):
                     self.assertIn(name, str(error))
                     continue
                 self.assertGreater(len(server.requests), before, f"{method} sent nothing")
-                self.assertEqual(self._sent(server.requests[-1], name), "false", f"{method} {name}='false'")
+                self.assertEqual(self._sent(server.requests[-1], {"await_domain_info": "await"}.get(name, name)), "false", f"{method} {name}='false'")
 
 
 class PerApiBaseUrlTest(ParityTestCase):

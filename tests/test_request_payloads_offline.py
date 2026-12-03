@@ -78,7 +78,7 @@ CORE = {
             'body': {'email': 'a@example.com', 'api_key': 'payload-key'}},
     ),
     'validate': (
-        lambda c, w, f, s, out: c.validate('a@example.com', '1.2.3.4', timeout=10, activity_data=True, verify_plus=False, domain_info=True, greylist_processing=True, callback_url=D),
+        lambda c, w, f, s, out: c.validate('a@example.com', '1.2.3.4', timeout=10, activity_data=True, verify_plus=False, domain_info=True, await_domain_info=False, greylist_processing=True, callback_url=D),
         {   'verb': 'GET',
             'url': 'api.zerobounce.net/v2/validate',
             'query': {   'email': 'a@example.com',
@@ -87,6 +87,7 @@ CORE = {
                          'activity_data': 'true',
                          'verify_plus': 'false',
                          'domain_info': 'true',
+                         'await': 'false',
                          'greylist_processing': 'true',
                          'callback_url': 'https://example.com/d',
                          'api_key': 'payload-key'},

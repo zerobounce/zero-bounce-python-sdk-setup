@@ -9,6 +9,7 @@ FLAG = (bool, str)
 INT = (int,)
 NUMBER = (int, float)
 ARRAY = (list,)
+OBJECT = (dict,)
 # A bulk "message": a string, or an array of strings.
 TEXT_OR_ARRAY = (str, list)
 
@@ -39,6 +40,8 @@ class ZBResponse(object):
     _REQUIRED = ()
     # Array fields whose items are objects of a response class: name -> class.
     _ITEMS = {}
+    # Object fields whose value is one object of a response class: name -> class.
+    _OBJECTS = {}
     _SDK_FIELDS = ()
 
     def __init__(self, data=None):
@@ -88,6 +91,9 @@ class ZBResponse(object):
             if item_class is not None:
                 for index, item in enumerate(value):
                     item_class.check_shape(item, f"{path}{name}[{index}].")
+            object_class = cls._OBJECTS.get(name)
+            if object_class is not None:
+                object_class.check_shape(value, f"{path}{name}.")
         cls._check_values(data)
 
 

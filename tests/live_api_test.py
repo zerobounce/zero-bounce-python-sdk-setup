@@ -114,7 +114,7 @@ class FreeLiveTest(unittest.TestCase):
     def test_validate_every_option_get_and_post(self):
         for use_post in (False, True):
             result = self.zb.validate("valid@example.com", ip_address="203.0.113.7", timeout=30, activity_data=True,
-                                      verify_plus=False, domain_info=True, use_post=use_post)
+                                      verify_plus=False, domain_info=True, await_domain_info=True, use_post=use_post)
             self.assertEqual(result.status, ZBValidateStatus.valid)
             self.assertIsInstance(result.mx_found, bool)
             self.assertIsNotNone(result.domain_website_exists)

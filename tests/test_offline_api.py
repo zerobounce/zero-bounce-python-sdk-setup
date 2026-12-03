@@ -25,7 +25,10 @@ from zerobouncesdk import (
     ZBApiException,
     ZBClientException,
     ZBGetFileOptions,
+    ZBDetectedService,
+    ZBDomainDetectedServices,
     ZBValidateBatchElement,
+    ZBValidateBatchResponse,
     ZBValidateResponse,
     ZeroBounce,
 )
@@ -414,8 +417,21 @@ class OfflineApiTest(TestCase):
     def test_validate_domain_info_and_greylist_options(self):
         self.client.validate("ada@example.com")
         recorded = self._only()
-        for name in ("domain_info", "greylist_processing", "callback_url"):
+        for name in ("domain_info", "await", "greylist_processing", "callback_url"):
             self.assertNotIn(name, recorded.query)
+
+        for value, text in ((True, "true"), (False, "false")):
+            self.transport.requests.clear()
+            self.client.validate("ada@example.com", domain_info=True, await_domain_info=value)
+            self.assertEqual(self._only().query["await"], text)
+            self.transport.requests.clear()
+            self.client.validate("ada@example.com", domain_info=True, await_domain_info=value, use_post=True)
+            recorded = self._only()
+            self.assertEqual(recorded.form["await"], text)
+            self.assertNotIn("await", recorded.query)
+        self.transport.requests.clear()
+        self.client.validate("ada@example.com", use_post=True)
+        self.assertNotIn("await", self._only().form)
 
         self.transport.requests.clear()
         self.client.validate("ada@example.com", domain_info=True, greylist_processing=False)
@@ -434,6 +450,31 @@ class OfflineApiTest(TestCase):
         recorded = self._only()
         self.assertEqual(recorded.form["greylist_processing"], "true")
         self.assertEqual(recorded.form["callback_url"], "https://hooks.example.com/zb?x=1")
+
+    def test_validate_batch_never_sends_await(self):
+        self.client.validate_batch([ZBValidateBatchElement("ada@example.com")])
+        recorded = self._only()
+        self.assertNotIn("await", recorded.query)
+        self.assertNotIn("await", json.dumps(recorded.json))
+
+    def test_validate_response_reads_domain_detected_services(self):
+        entry = {"name": "Shopify", "key": "shopify", "category": "Sales & Marketing"}
+        base = {"address": "ada@example.com", "status": "valid"}
+        full = ZBValidateResponse({**base, "domain_detected_services": {"integrations": [entry], "services": [entry]}})
+        detected = full.domain_detected_services
+        self.assertIsInstance(detected, ZBDomainDetectedServices)
+        self.assertIsInstance(detected.integrations[0], ZBDetectedService)
+        self.assertEqual(
+            (detected.integrations[0].name, detected.services[0].key, detected.services[0].category),
+            ("Shopify", "shopify", "Sales & Marketing"),
+        )
+        self.assertIn("Shopify", str(full))
+        empty = ZBValidateResponse({**base, "domain_detected_services": {"integrations": [], "services": []}})
+        self.assertEqual((empty.domain_detected_services.integrations, empty.domain_detected_services.services), ([], []))
+        self.assertIsNone(ZBValidateResponse({**base, "domain_detected_services": None}).domain_detected_services)
+        self.assertIsNone(ZBValidateResponse(base).domain_detected_services)
+        batch = ZBValidateBatchResponse({"email_batch": [{**base, "domain_detected_services": {"integrations": [entry], "services": []}}]})
+        self.assertEqual(batch.email_batch[0].domain_detected_services.integrations[0].key, "shopify")
 
     def test_validate_response_reads_domain_info_and_greylist_message(self):
         result = ZBValidateResponse(

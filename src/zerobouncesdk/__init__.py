@@ -9,7 +9,7 @@ from .zb_get_activity_response import ZBGetActivityResponse
 from .zb_score_email_response import ZBScoreEmailResponse
 from .zb_validate_status import ZBValidateStatus
 from .zb_validate_sub_status import ZBValidateSubStatus
-from .zb_validate_response import ZBValidateResponse
+from .zb_validate_response import ZBValidateResponse, ZBDomainDetectedServices, ZBDetectedService
 from .zb_validate_batch_element import ZBValidateBatchElement
 from .zb_validate_batch_response import ZBValidateBatchResponse, ZBValidateBatchEmail, ZBValidateBatchError
 from .zb_send_file_response import ZBSendFileResponse

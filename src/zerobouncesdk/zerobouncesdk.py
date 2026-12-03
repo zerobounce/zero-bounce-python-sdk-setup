@@ -1449,6 +1449,7 @@ class ZeroBounce(_RefusesPickling):
         verify_plus: Optional[bool] = None,
         use_post: bool = False,
         domain_info: Optional[bool] = None,
+        await_domain_info: Optional[bool] = None,
         greylist_processing: Optional[bool] = None,
         callback_url: Optional[str] = None,
     ):
@@ -1470,7 +1471,12 @@ class ZeroBounce(_RefusesPickling):
             When True, sends parameters as form-encoded POST body.
         domain_info: bool or None
             When True, the response adds ``domain_website_exists`` and
-            ``domain_registrant_company_name`` (website availability and WHOIS).
+            ``domain_registrant_company_name`` (website availability and WHOIS) and
+            ``domain_detected_services``.
+        await_domain_info: bool or None
+            When set, sends ``await``. Only takes effect with ``domain_info=True``: the call then waits for the
+            domain lookup to finish, which can add up to about 30 seconds. Keep the HTTP timeout at 60 seconds
+            or more (the default is 120). Single validate only; ``validate_batch`` never sends it.
         greylist_processing: bool or None
             When True, a greylisted address is processed again instead of returned as unknown.
             Without ``callback_url``, call ``validate`` again after about 30 minutes to pick up
@@ -1497,6 +1503,8 @@ class ZeroBounce(_RefusesPickling):
             verify_plus = _strict_bool(verify_plus, "verify_plus")
         if domain_info is not None:
             domain_info = _strict_bool(domain_info, "domain_info")
+        if await_domain_info is not None:
+            await_domain_info = _strict_bool(await_domain_info, "await_domain_info")
         if greylist_processing is not None:
             greylist_processing = _strict_bool(greylist_processing, "greylist_processing")
         if callback_url is not None and greylist_processing is not True:
@@ -1514,6 +1522,8 @@ class ZeroBounce(_RefusesPickling):
             params["verify_plus"] = "true" if verify_plus else "false"
         if domain_info is not None:
             params["domain_info"] = "true" if domain_info else "false"
+        if await_domain_info is not None:
+            params["await"] = "true" if await_domain_info else "false"
         if greylist_processing is not None:
             params["greylist_processing"] = "true" if greylist_processing else "false"
         if callback_url is not None:
